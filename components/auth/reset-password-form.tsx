@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   Eye,
   EyeOff,
   Loader2,
@@ -20,13 +20,13 @@ import { cn } from "@/lib/utils";
 import { AuthField } from "./auth-field";
 
 export function ResetPasswordForm({ token }: { token: string }) {
+  const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
 
   const strength = useMemo(() => {
     let score = 0;
@@ -55,10 +55,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
         method: "POST",
         body: JSON.stringify({ token, password }),
       });
-      setDone(true);
       toast.success("Password updated", {
         description: "Sign in with your new password to keep going.",
       });
+      router.replace("/login");
     } catch (error) {
       if (error instanceof ApiRequestError) {
         if (error.fields) setErrors(error.fields);
@@ -101,39 +101,6 @@ export function ResetPasswordForm({ token }: { token: string }) {
     );
   }
 
-  if (done) {
-    return (
-      <div className="animate-rise">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-mint/20 bg-mint-soft px-2.5 py-1 text-2xs font-semibold uppercase tracking-[0.14em] text-mint">
-          <CheckCircle2 className="size-3" />
-          All set
-        </span>
-        <h1 className="mt-4 font-display text-[1.9rem] font-bold leading-tight tracking-[-0.03em] text-ink">
-          Password updated
-        </h1>
-        <p className="mt-1.5 text-sm leading-relaxed text-muted">
-          Your account is secure again. Sign in with your new password and pick up where
-          you left off.
-        </p>
-        <div className="mt-6 flex items-start gap-3 rounded-2xl border border-line bg-surface p-4 shadow-soft">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-mint-soft text-mint">
-            <ShieldCheck className="size-[18px]" />
-          </span>
-          <p className="text-xs leading-relaxed text-muted">
-            For extra safety, this reset link has now been used up. If you didn&apos;t make
-            this change, reset your password again immediately.
-          </p>
-        </div>
-        <Button asChild size="lg" className="mt-6 w-full">
-          <Link href="/login">
-            Sign in to Dayflow
-            <ArrowRight className="size-4" />
-          </Link>
-        </Button>
-      </div>
-    );
-  }
-
   return (
     <div className="animate-rise">
       <div className="mb-7">
@@ -142,7 +109,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
           Secure reset
         </span>
         <h1 className="mt-4 font-display text-[1.9rem] font-bold leading-tight tracking-[-0.03em] text-ink">
-          Choose a new password
+          Create a new password
         </h1>
         <p className="mt-1.5 text-sm leading-relaxed text-muted">
           Make it something you&apos;ll remember — at least 8 characters. This link works
@@ -201,7 +168,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
           ) : null}
         </AuthField>
 
-        <AuthField label="Confirm new password" htmlFor="confirm" error={errors.confirm}>
+        <AuthField label="Confirm password" htmlFor="confirm" error={errors.confirm}>
           <Input
             id="confirm"
             name="confirm"

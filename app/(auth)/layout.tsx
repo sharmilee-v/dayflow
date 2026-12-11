@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { ArrowUpRight, CheckCircle2, Flame, Sparkles, Star } from "lucide-react";
-import { getCurrentUser } from "@/lib/auth";
 import { Logo } from "@/components/app/logo";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 
@@ -13,10 +11,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function AuthLayout({ children }: { children: React.ReactNode }) {
-  const user = await getCurrentUser();
-  if (user) redirect("/today");
-
+export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-aurora opacity-70" />

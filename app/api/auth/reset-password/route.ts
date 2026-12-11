@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { getCollections } from "@/lib/mongodb";
-import { hashPassword } from "@/lib/auth";
+import { destroySession, hashPassword } from "@/lib/auth";
 import { resetPasswordSchema } from "@/lib/validators";
 import { fail, ok, readJson, fieldErrors, firstIssue, serverError } from "@/lib/api";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
@@ -44,6 +44,9 @@ export async function POST(request: Request) {
         },
       },
     );
+
+    // Sign this browser out so the user lands on the login page with the new password.
+    await destroySession();
 
     return ok({ ok: true });
   } catch (error) {
