@@ -39,8 +39,15 @@ Create `.env.local` in the project root:
 | `CLOUDINARY_API_KEY` | Cloudinary API key |
 | `CLOUDINARY_API_SECRET` | Cloudinary API secret |
 | `NEXT_PUBLIC_APP_URL` | Public base URL, e.g. `http://localhost:3000` |
-| `RESEND_API_KEY` | Optional. Resend API key for password-reset emails. Without it, the reset link is displayed in-app during development. |
-| `EMAIL_FROM` | Optional. Sender for reset emails, e.g. `Dayflow <hello@yourdomain.com>` |
+| `SMTP_HOST` | Optional. SMTP server for password-reset emails, e.g. `smtp.gmail.com`. |
+| `SMTP_PORT` | Optional. SMTP port, e.g. `465` (implicit TLS) or `587` (STARTTLS). |
+| `SMTP_SECURE` | Optional. `true` for implicit TLS on port 465. |
+| `SMTP_USER` | Optional. SMTP username — for Gmail, the full address. |
+| `SMTP_PASS` | Optional. SMTP password — for Gmail, a 16-character App Password. |
+| `RESEND_API_KEY` | Optional. Resend API key. Takes priority over SMTP when set. |
+| `EMAIL_FROM` | Optional. Sender for reset emails, e.g. `Dayflow <you@gmail.com>` |
+
+Password-reset emails are sent through Gmail SMTP (App Password) or Resend. With neither configured, development shows the reset link in-app instead of emailing it.
 
 Cloudinary is used for profile avatars and task attachments (images, PDFs, and common document types).
 

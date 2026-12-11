@@ -1,3 +1,5 @@
+import nodemailer from "nodemailer";
+
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 
 export function appUrl() {
@@ -6,8 +8,40 @@ export function appUrl() {
   return "http://localhost:3000";
 }
 
+interface SmtpConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  auth: { user: string; pass: string };
+}
+
+function smtpConfig(): SmtpConfig | null {
+  const user = process.env.SMTP_USER || process.env.GMAIL_USER;
+  const pass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD;
+  if (!user || !pass) return null;
+
+  const port = Number(process.env.SMTP_PORT || 465);
+  const secure = process.env.SMTP_SECURE
+    ? process.env.SMTP_SECURE === "true"
+    : port === 465;
+
+  return {
+    host: process.env.SMTP_HOST || "smtp.gmail.com",
+    port,
+    secure,
+    // App passwords are often shown with spaces; strip them before auth.
+    auth: { user, pass: pass.replace(/\s+/g, "") },
+  };
+}
+
+export function emailProvider(): "resend" | "smtp" | null {
+  if (process.env.RESEND_API_KEY) return "resend";
+  if (smtpConfig()) return "smtp";
+  return null;
+}
+
 export function isEmailConfigured() {
-  return Boolean(process.env.RESEND_API_KEY);
+  return emailProvider() !== null;
 }
 
 interface ResetEmailArgs {
@@ -85,47 +119,70 @@ function resetEmailHtml({ name, resetUrl, expiresMinutes }: Omit<ResetEmailArgs,
 </html>`;
 }
 
+function resetEmailText({ name, resetUrl, expiresMinutes }: Omit<ResetEmailArgs, "to">) {
+  return [
+    `Hi ${name},`,
+    "",
+    "We got a request to reset the password for your Dayflow account.",
+    `Choose a new password here (valid for ${expiresMinutes} minutes):`,
+    resetUrl,
+    "",
+    "Didn't request this? You can ignore this email — your password stays the same.",
+  ].join("\n");
+}
+
 export async function sendPasswordResetEmail({ to, name, resetUrl, expiresMinutes }: ResetEmailArgs) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
+  const subject = "Reset your Dayflow password";
+  const html = resetEmailHtml({ name, resetUrl, expiresMinutes });
+  const text = resetEmailText({ name, resetUrl, expiresMinutes });
+
+  const resendKey = process.env.RESEND_API_KEY;
+
+  if (resendKey) {
+    const from = process.env.EMAIL_FROM || "Dayflow <onboarding@resend.dev>";
+
+    try {
+      const response = await fetch(RESEND_ENDPOINT, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ from, to: [to], subject, html, text }),
+      });
+
+      if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        console.error("[dayflow] Password reset email failed:", response.status, detail.slice(0, 400));
+        return { sent: false as const, reason: "provider_error" as const };
+      }
+
+      return { sent: true as const, reason: null };
+    } catch (error) {
+      console.error("[dayflow] Password reset email failed:", error);
+      return { sent: false as const, reason: "network_error" as const };
+    }
+  }
+
+  const smtp = smtpConfig();
+  if (!smtp) {
     return { sent: false as const, reason: "not_configured" as const };
   }
 
-  const from = process.env.EMAIL_FROM || "Dayflow <onboarding@resend.dev>";
-
   try {
-    const response = await fetch(RESEND_ENDPOINT, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from,
-        to: [to],
-        subject: "Reset your Dayflow password",
-        html: resetEmailHtml({ name, resetUrl, expiresMinutes }),
-        text: [
-          `Hi ${name},`,
-          "",
-          "We got a request to reset the password for your Dayflow account.",
-          `Choose a new password here (valid for ${expiresMinutes} minutes):`,
-          resetUrl,
-          "",
-          "Didn't request this? You can ignore this email — your password stays the same.",
-        ].join("\n"),
-      }),
+    const transporter = nodemailer.createTransport({
+      ...smtp,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
     });
-
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      console.error("[dayflow] Password reset email failed:", response.status, detail.slice(0, 400));
-      return { sent: false as const, reason: "provider_error" as const };
-    }
-
+    const from = process.env.EMAIL_FROM || smtp.auth.user;
+    const info = await transporter.sendMail({ from, to, subject, html, text });
+    console.log("[dayflow] Password reset email sent:", info.messageId);
     return { sent: true as const, reason: null };
   } catch (error) {
-    console.error("[dayflow] Password reset email failed:", error);
-    return { sent: false as const, reason: "network_error" as const };
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("[dayflow] Password reset email failed:", message);
+    return { sent: false as const, reason: "provider_error" as const };
   }
 }
