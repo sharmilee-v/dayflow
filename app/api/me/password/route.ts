@@ -19,6 +19,14 @@ export async function POST(request: Request) {
     const doc = await users.findOne({ _id: new ObjectId(user.id) });
     if (!doc) return fail("Account not found.", 404);
 
+    if (!doc.passwordHash) {
+      return fail(
+        "This account signs in with Google. Use “Forgot password” on the sign-in page to add a password.",
+        400,
+        { currentPassword: "This account doesn't have a password yet." },
+      );
+    }
+
     const valid = await verifyPassword(parsed.data.currentPassword, doc.passwordHash);
     if (!valid) {
       return fail("Current password is incorrect.", 400, {

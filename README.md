@@ -46,10 +46,22 @@ Create `.env.local` in the project root:
 | `SMTP_PASS` | Optional. SMTP password — for Gmail, a 16-character App Password. |
 | `RESEND_API_KEY` | Optional. Resend API key. Takes priority over SMTP when set. |
 | `EMAIL_FROM` | Optional. Sender for reset emails, e.g. `Dayflow <you@gmail.com>` |
+| `GOOGLE_CLIENT_ID` | Optional. Google OAuth 2.0 client ID. Enables “Continue with Google” together with the secret. |
+| `GOOGLE_CLIENT_SECRET` | Optional. Google OAuth 2.0 client secret. |
+| `GOOGLE_REDIRECT_URI` | Optional. Overrides the OAuth callback URL; defaults to `${NEXT_PUBLIC_APP_URL}/api/auth/google/callback`. |
 
 Password-reset emails are sent through Gmail SMTP (App Password) or Resend. With neither configured, development shows the reset link in-app instead of emailing it.
 
 Cloudinary is used for profile avatars and task attachments (images, PDFs, and common document types).
+
+### Google sign-in (optional)
+
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials), configure the OAuth consent screen, then create an **OAuth client ID** of type **Web application**.
+2. Add authorized JavaScript origins: `http://localhost:3000` (and your production URL).
+3. Add authorized redirect URIs: `http://localhost:3000/api/auth/google/callback` (and `https://your-domain/api/auth/google/callback`).
+4. Put the client ID and secret in `.env.local` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then restart the dev server.
+
+The “Continue with Google” button appears on the login and register pages once both values are set. Returning Google users are matched by their Google account ID; existing email/password accounts are linked automatically when the Google email is verified. New Google users get an account with the default lists and settings. Reset links (`/reset-password?token=…`) keep working — and also let a Google-only account add a password if it wants one.
 
 ## Scripts
 
@@ -76,7 +88,7 @@ Cloudinary is used for profile avatars and task attachments (images, PDFs, and c
 - **Organise** — drag-to-reorder, bulk select (complete, trash, restore, purge), starred tasks, soft delete with restore and permanent purge.
 - **Task detail** — autosaving editor with status, notes, subtasks, tags, due date, estimate, energy, list, favorites and Cloudinary attachments.
 - **Momentum** — daily goal ring, completion streak, 7-day chart, confetti on completion (respects reduced motion), and a weekly review vibe.
-- **Accounts** — email/password registration and login, hashed passwords (bcryptjs), httpOnly JWT session cookie, profile and avatar management, password change, and a secure forgot-password flow with single-use reset links (30-minute expiry, rate-limited, emailed via Resend when configured).
+- **Accounts** — email/password registration and login, optional Google OAuth sign-in (PKCE + state cookie, auto-linking by verified email), hashed passwords (bcryptjs), httpOnly JWT session cookie, profile and avatar management, password change, and a secure forgot-password flow with single-use reset links (30-minute expiry, rate-limited, emailed via SMTP or Resend when configured).
 - **Preferences** — theme (light / dark / system), daily goal, daily confetti, week start, timezone, focus/break lengths and daily focus capacity.
 - **Polish** — responsive layout with mobile bottom nav, command palette, optimistic updates, skeleton loading, dark mode, reduced-motion support.
 
@@ -110,7 +122,7 @@ scripts/seed.mjs       demo data seeder
 
 MongoDB collections:
 
-- `users` — name, email, password hash, avatar (`image`, `imagePublicId`), settings, one-time reset token.
+- `users` — name, email, password hash (nullable for Google-only accounts), `googleId`, `emailVerified`, avatar (`image`, `imagePublicId`), settings, one-time reset token.
 - `lists` — per-user lists with emoji, colour and order.
 - `tasks` — title, notes, priority, status, due date, completion time, estimate, energy type, tags, subtasks, attachments, favourite, order, soft-delete timestamp.
 - `habits` — name, emoji, colour, cadence, weekly target, check-in dates, order.
@@ -125,6 +137,7 @@ Every query is scoped by `userId`. Reordering uses spaced `order` values (1024) 
 | --- | --- |
 | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/session` | POST / GET |
 | `/api/auth/forgot-password`, `/api/auth/reset-password` | POST |
+| `/api/auth/google`, `/api/auth/google/callback` | GET (OAuth redirect flow) |
 | `/api/tasks` | GET, POST |
 | `/api/tasks/[id]` | PATCH, DELETE (`?permanent=true` to purge) |
 | `/api/tasks/bulk` | POST (`complete`, `uncomplete`, `restore`, `delete`, `purge`) |

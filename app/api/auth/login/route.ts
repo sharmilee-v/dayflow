@@ -21,7 +21,11 @@ export async function POST(request: Request) {
     const { users } = await getCollections();
     const user = await users.findOne({ email });
 
-    if (!user || !(await verifyPassword(password, user.passwordHash))) {
+    if (user && !user.passwordHash) {
+      return fail("This account uses Google sign-in. Continue with Google instead.", 401);
+    }
+
+    if (!user || !user.passwordHash || !(await verifyPassword(password, user.passwordHash))) {
       return fail("Email or password is incorrect.", 401);
     }
 

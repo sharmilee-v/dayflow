@@ -5,7 +5,9 @@ import { APP_NAME, DEFAULT_SETTINGS } from "./constants";
 export interface UserDoc extends Document {
   name: string;
   email: string;
-  passwordHash: string;
+  passwordHash: string | null;
+  googleId?: string | null;
+  emailVerified?: boolean;
   image: string | null;
   imagePublicId: string | null;
   settings: UserSettings;
@@ -154,6 +156,10 @@ export async function getCollections(): Promise<Collections> {
     globalForMongo._tempoIndexesPromise = (async () => {
       await Promise.all([
         collections.users.createIndex({ email: 1 }, { unique: true }),
+        collections.users.createIndex(
+          { googleId: 1 },
+          { unique: true, partialFilterExpression: { googleId: { $type: "string" } } },
+        ),
         collections.tasks.createIndex({ userId: 1, deletedAt: 1, completedAt: 1 }),
         collections.tasks.createIndex({ userId: 1, listId: 1, order: 1 }),
         collections.tasks.createIndex({ userId: 1, updatedAt: -1 }),

@@ -14,7 +14,15 @@ type Mode = "login" | "register";
 
 const DEMO = { email: "demo@dayflow.app", password: "demo1234" };
 
-export function AuthForm({ mode }: { mode: Mode }) {
+export function AuthForm({
+  mode,
+  googleEnabled = false,
+  initialError = null,
+}: {
+  mode: Mode;
+  googleEnabled?: boolean;
+  initialError?: string | null;
+}) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -22,7 +30,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(initialError);
 
   const isRegister = mode === "register";
 
@@ -180,11 +188,20 @@ export function AuthForm({ mode }: { mode: Mode }) {
         <span className="h-px flex-1 bg-line" />
       </div>
 
+      {googleEnabled ? (
+        <Button asChild variant="secondary" size="lg" className="w-full">
+          <a href="/api/auth/google">
+            <GoogleMark />
+            Continue with Google
+          </a>
+        </Button>
+      ) : null}
+
       <Button
         type="button"
         variant="secondary"
         size="lg"
-        className="w-full"
+        className={cn("w-full", googleEnabled && "mt-2.5")}
         disabled={pending}
         onClick={useDemo}
       >
@@ -205,6 +222,29 @@ export function AuthForm({ mode }: { mode: Mode }) {
         </Link>
       </p>
     </div>
+  );
+}
+
+function GoogleMark() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0">
+      <path
+        fill="#4285F4"
+        d="M23.52 12.27c0-.85-.08-1.67-.22-2.45H12v4.63h6.46c-.28 1.5-1.13 2.77-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.8z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.88-3c-1.08.72-2.45 1.15-4.06 1.15-3.13 0-5.78-2.11-6.72-4.96H1.27v3.09C3.25 21.3 7.31 24 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28V6.63H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.37l4.01-3.09z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.76c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.31 0 3.25 2.7 1.27 6.63l4.01 3.09C6.22 6.87 8.87 4.76 12 4.76z"
+      />
+    </svg>
   );
 }
 
